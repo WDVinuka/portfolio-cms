@@ -11,7 +11,9 @@ import {
   Palette,
   Eye,
   ShieldCheck,
+  X,
 } from 'lucide-react'
+
 import { NavLink } from 'react-router-dom'
 
 const menuItems = [
@@ -27,24 +29,55 @@ const menuItems = [
 ]
 
 const accountItems = [
-  { label: 'Account Settings', icon: ShieldCheck, href: '/admin/account' },
+  {
+    label: 'Account Settings',
+    icon: ShieldCheck,
+    href: '/admin/account',
+  },
 ]
 
 interface Props {
   onLogout?: () => void
+  onNavigate?: () => void
 }
 
-export default function AdminSidebar({ onLogout }: Props) {
+export default function AdminSidebar({
+  onLogout,
+  onNavigate,
+}: Props) {
   return (
-    <aside className="flex h-full w-64 shrink-0 flex-col border-r border-white/10 bg-[#15161d]">
-      <div className="border-b border-white/10 px-6 py-7">
-        <h2 className="text-xl font-bold">
-          Portfolio<span className="text-[#d5a85c]">CMS</span>
-        </h2>
-        <p className="mt-2 text-xs text-gray-500">Owner Administration</p>
+    <aside className="flex h-full min-h-screen w-64 shrink-0 flex-col border-r border-white/10 bg-[#15161d]">
+
+      {/* Sidebar Header */}
+      <div className="flex items-center justify-between border-b border-white/10 px-6 py-7">
+
+        <div>
+          <h2 className="text-xl font-bold">
+            Portfolio<span className="text-[#d5a85c]">CMS</span>
+          </h2>
+
+          <p className="mt-2 text-xs text-gray-500">
+            Owner Administration
+          </p>
+        </div>
+
+        {/* Mobile Close Button */}
+        {onNavigate && (
+          <button
+            type="button"
+            onClick={onNavigate}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-400 transition hover:bg-white/10 hover:text-white"
+            aria-label="Close navigation menu"
+          >
+            <X size={22} />
+          </button>
+        )}
+
       </div>
 
+      {/* Navigation Links */}
       <nav className="flex-1 space-y-2 overflow-y-auto p-4">
+
         {menuItems.map(item => {
           const Icon = item.icon
 
@@ -53,6 +86,7 @@ export default function AdminSidebar({ onLogout }: Props) {
               key={item.label}
               to={item.href}
               end={item.href === '/admin'}
+              onClick={onNavigate}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-lg px-4 py-3 text-sm transition ${
                   isActive
@@ -67,6 +101,7 @@ export default function AdminSidebar({ onLogout }: Props) {
           )
         })}
 
+        {/* Account Section */}
         <div className="px-4 pb-1 pt-5">
           <p className="text-xs font-semibold uppercase tracking-wider text-gray-500">
             Account
@@ -80,6 +115,7 @@ export default function AdminSidebar({ onLogout }: Props) {
             <NavLink
               key={item.label}
               to={item.href}
+              onClick={onNavigate}
               className={({ isActive }) =>
                 `flex items-center gap-3 rounded-lg px-4 py-3 text-sm transition ${
                   isActive
@@ -93,13 +129,17 @@ export default function AdminSidebar({ onLogout }: Props) {
             </NavLink>
           )
         })}
+
       </nav>
 
+      {/* Sidebar Footer */}
       <div className="space-y-2 border-t border-white/10 p-4">
+
         <a
           href="/"
           target="_blank"
           rel="noreferrer"
+          onClick={onNavigate}
           className="flex items-center gap-3 px-4 py-3 text-sm text-gray-400 hover:text-white"
         >
           <Eye size={18} />
@@ -108,13 +148,18 @@ export default function AdminSidebar({ onLogout }: Props) {
 
         <button
           type="button"
-          onClick={onLogout}
+          onClick={() => {
+            onNavigate?.()
+            onLogout?.()
+          }}
           className="flex w-full items-center gap-3 px-4 py-3 text-sm text-gray-400 hover:text-red-400"
         >
           <LogOut size={18} />
           Logout
         </button>
+
       </div>
+
     </aside>
   )
 }
