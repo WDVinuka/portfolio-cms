@@ -9,6 +9,7 @@ import {
   EyeOff,
   GripVertical,
   Link as LinkIcon,
+  Image as ImageIcon,
 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { initialPortfolio } from '../data/portfolio'
@@ -29,6 +30,12 @@ interface SectionRow {
   display_order: number
 }
 
+interface CoverSettings {
+  id: string
+  photography: string
+  cinematography: string
+}
+
 const inputClass =
   'w-full rounded-lg border border-white/10 bg-[#101116] px-4 py-3 text-sm text-white outline-none transition focus:border-[#d5a85c]'
 
@@ -46,23 +53,39 @@ export default function SiteSettingsManagement() {
   const [newPlatform, setNewPlatform] = useState('')
   const [newUrl, setNewUrl] = useState('')
 
+  const [coverSettings, setCoverSettings] = useState<CoverSettings>({
+    id: '',
+    photography: '',
+    cinematography: '',
+  })
+
+  // Load social links, sections and category cover settings.
   useEffect(() => {
     let active = true
 
     const loadSettings = async () => {
       setLoading(true)
 
-      const [socialResult, sectionResult] = await Promise.all([
-        supabase
-          .from('social_links')
-          .select('id, platform, url, display_order, is_visible')
-          .order('display_order', { ascending: true }),
+      const [socialResult, sectionResult, coverResult] =
+        await Promise.all([
+          supabase
+            .from('social_links')
+            .select('id, platform, url, display_order, is_visible')
+            .order('display_order', { ascending: true }),
 
-        supabase
-          .from('sections')
-          .select('id, section_key, title, is_visible, display_order')
-          .order('display_order', { ascending: true }),
-      ])
+          supabase
+            .from('sections')
+            .select('id, section_key, title, is_visible, display_order')
+            .order('display_order', { ascending: true }),
+
+          supabase
+            .from('site_settings')
+            .select(
+              'id, photography_cover_image, cinematography_cover_image',
+            )
+            .limit(1)
+            .maybeSingle(),
+        ])
 
       if (!active) return
 
@@ -92,12 +115,13 @@ export default function SiteSettingsManagement() {
           }))
 
         if (missingSections.length > 0) {
-          const { data: inserted, error: insertError } = await supabase
-            .from('sections')
-            .upsert(missingSections, { onConflict: 'section_key' })
-            .select(
-              'id, section_key, title, is_visible, display_order',
-            )
+          const { data: inserted, error: insertError } =
+            await supabase
+              .from('sections')
+              .upsert(missingSections, { onConflict: 'section_key' })
+              .select(
+                'id, section_key, title, is_visible, display_order',
+              )
 
           if (!active) return
 
@@ -113,6 +137,19 @@ export default function SiteSettingsManagement() {
         setSections(sectionRows)
       }
 
+      if (coverResult.error) {
+        setError(
+          `Unable to load category covers: ${coverResult.error.message}`,
+        )
+      } else if (coverResult.data) {
+        setCoverSettings({
+          id: coverResult.data.id,
+          photography: coverResult.data.photography_cover_image ?? '',
+          cinematography:
+            coverResult.data.cinematography_cover_image ?? '',
+        })
+      }
+
       if (active) setLoading(false)
     }
 
@@ -122,6 +159,96 @@ export default function SiteSettingsManagement() {
       active = false
     }
   }, [])
+
+  // Upload or replace a category cover image.
+  const uploadCategoryCover = async (
+    category: 'photography' | 'cinematography',
+    file: File,
+  ) => {
+    setError('')
+    setMessage('')
+
+    if (!file.type.startsWith('image/')) {
+      setError('Please select a valid image.')
+      return
+    }
+
+    if (
+      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)
+    ) {
+      setError('Only JPEG, PNG and WebP images are supported.')
+      return
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Image size must not exceed 5MB.')
+      return
+    }
+
+    if (!coverSettings.id) {
+      setError('Site settings record could not be found.')
+      return
+    }
+
+    try {
+      setSaving(`${category}-cover`)
+
+      const extension =
+        file.name.split('.').pop()?.toLowerCase() || 'jpg'
+
+      const uniqueId = crypto.randomUUID()
+
+      const filePath = `category-covers/${category}-${uniqueId}.${extension}`
+
+      const { error: uploadError } = await supabase.storage
+        .from('portfolio-images')
+        .upload(filePath, file, {
+          contentType: file.type,
+          upsert: false,
+        })
+
+      if (uploadError) throw uploadError
+
+      const { data: publicUrlData } = supabase.storage
+        .from('portfolio-images')
+        .getPublicUrl(filePath)
+
+      const publicUrl = publicUrlData.publicUrl
+
+      const column =
+        category === 'photography'
+          ? 'photography_cover_image'
+          : 'cinematography_cover_image'
+
+      const { error: updateError } = await supabase
+        .from('site_settings')
+        .update({ [column]: publicUrl })
+        .eq('id', coverSettings.id)
+
+      if (updateError) throw updateError
+
+      setCoverSettings(current => ({
+        ...current,
+        [category]: publicUrl,
+      }))
+
+      setMessage(
+        `${
+          category === 'photography'
+            ? 'Photography'
+            : 'Cinematography'
+        } cover updated successfully.`,
+      )
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to upload category cover.',
+      )
+    } finally {
+      setSaving(null)
+    }
+  }
 
   // Add a new social link.
   const addSocialLink = async () => {
@@ -318,6 +445,92 @@ export default function SiteSettingsManagement() {
           {message}
         </div>
       )}
+
+      {/* Category Cover Images */}
+      <section className={cardClass}>
+        <div className="mb-5 flex items-center gap-3">
+          <ImageIcon className="text-[#d5a85c]" size={21} />
+
+          <div>
+            <h2 className="text-lg font-semibold">
+              Category Cover Images
+            </h2>
+            <p className="text-xs text-gray-400">
+              Manage the images displayed on your public Photography and
+              Cinematography category cards.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-6 md:grid-cols-2">
+          {(
+            [
+              {
+                key: 'photography',
+                title: 'Photography',
+                image: coverSettings.photography,
+              },
+              {
+                key: 'cinematography',
+                title: 'Cinematography',
+                image: coverSettings.cinematography,
+              },
+            ] as const
+          ).map(category => (
+            <div
+              key={category.key}
+              className="overflow-hidden rounded-xl border border-white/10 bg-[#101116]"
+            >
+              <div className="p-4">
+                <h3 className="font-medium">{category.title}</h3>
+                <p className="mt-1 text-xs text-gray-400">
+                  Recommended: landscape image, JPEG, PNG or WebP, up to 5MB.
+                </p>
+              </div>
+
+              <div className="aspect-[4/3] bg-white/5">
+                {category.image ? (
+                  <img
+                    src={category.image}
+                    alt={`${category.title} cover`}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full items-center justify-center text-sm text-gray-500">
+                    No cover image uploaded
+                  </div>
+                )}
+              </div>
+
+              <div className="p-4">
+                <label className="flex cursor-pointer items-center justify-center rounded-lg bg-[#d5a85c] px-4 py-3 text-sm font-semibold text-[#101116] transition hover:bg-[#e5bd7b]">
+                  {saving === `${category.key}-cover`
+                    ? 'Uploading...'
+                    : category.image
+                      ? 'Replace Cover Image'
+                      : 'Upload Cover Image'}
+
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    className="hidden"
+                    disabled={saving !== null}
+                    onChange={event => {
+                      const file = event.target.files?.[0]
+
+                      if (file) {
+                        void uploadCategoryCover(category.key, file)
+                      }
+
+                      event.target.value = ''
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {/* Social Links */}
       <section className={cardClass}>

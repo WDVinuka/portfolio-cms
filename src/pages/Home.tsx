@@ -21,6 +21,12 @@ import Footer from '../components/public/Footer'
 export default function Home() {
   const [data, setData] = useState<PortfolioData>(initialPortfolio)
 
+  // Category cover images
+  const [categoryCovers, setCategoryCovers] = useState({
+    photography: '',
+    cinematography: '',
+  })
+
   useEffect(() => {
     let isMounted = true
 
@@ -111,11 +117,11 @@ export default function Home() {
         )
       }
 
-      // Load appearance settings
+      // Load appearance settings and category cover images
       const { data: appearance, error: appearanceError } = await supabase
         .from('site_settings')
         .select(
-          'primary_color, background_color, text_color, accent_color, font_family, hero_layout, container_width',
+          'primary_color, background_color, text_color, accent_color, font_family, hero_layout, container_width, photography_cover_image, cinematography_cover_image',
         )
         .limit(1)
         .maybeSingle()
@@ -156,6 +162,15 @@ export default function Home() {
 
       // Do not update state if the component has unmounted
       if (!isMounted) return
+
+      // Update category cover images
+      if (!appearanceError && appearance) {
+        setCategoryCovers({
+          photography: appearance.photography_cover_image ?? '',
+          cinematography:
+            appearance.cinematography_cover_image ?? '',
+        })
+      }
 
       // Update portfolio data
       setData(current => ({
@@ -313,7 +328,14 @@ export default function Home() {
       />
     ),
 
-    projects: <Projects projects={data.projects} />,
+    // Projects with dedicated category cover images
+    projects: (
+      <Projects
+        projects={data.projects}
+        photographyCoverImage={categoryCovers.photography}
+        cinematographyCoverImage={categoryCovers.cinematography}
+      />
+    ),
 
     contact: <Contact profile={data.profile} />,
   }

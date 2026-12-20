@@ -4,9 +4,15 @@ import type { Project } from '../../types/portfolio'
 
 interface Props {
   projects: Project[]
+  photographyCoverImage: string
+  cinematographyCoverImage: string
 }
 
-export default function Projects({ projects }: Props) {
+export default function Projects({
+  projects,
+  photographyCoverImage,
+  cinematographyCoverImage,
+}: Props) {
   const categories = [
     {
       title: 'Photography',
@@ -14,8 +20,10 @@ export default function Projects({ projects }: Props) {
         'A collection of photographs capturing moments, people, places, and stories through my lens.',
       path: '/photography',
       icon: Camera,
-      image: projects.find(project => project.category === 'Photography')?.image,
-      count: projects.filter(project => project.category === 'Photography').length,
+      image: photographyCoverImage,
+      count: projects.filter(
+        project => project.category === 'Photography',
+      ).length,
     },
     {
       title: 'Cinematography',
@@ -23,8 +31,10 @@ export default function Projects({ projects }: Props) {
         'Explore visual stories, creative films, and cinematic projects brought to life through motion.',
       path: '/cinematography',
       icon: Clapperboard,
-      image: projects.find(project => project.category === 'Cinematography')?.image,
-      count: projects.filter(project => project.category === 'Cinematography').length,
+      image: cinematographyCoverImage,
+      count: projects.filter(
+        project => project.category === 'Cinematography',
+      ).length,
     },
   ]
 
@@ -123,7 +133,8 @@ export default function Projects({ projects }: Props) {
 
                     <div className="mt-6 flex items-center justify-between border-t border-white/20 pt-5">
                       <span className="text-xs uppercase tracking-wider text-white/70">
-                        {category.count} {category.count === 1 ? 'Project' : 'Projects'}
+                        {category.count}{' '}
+                        {category.count === 1 ? 'Project' : 'Projects'}
                       </span>
 
                       <span
