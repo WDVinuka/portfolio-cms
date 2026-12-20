@@ -4,9 +4,11 @@ import Home from './pages/Home'
 import AdminLogin from './pages/AdminLogin'
 import AdminDashboard from './pages/AdminDashboard'
 import ProfileManagement from './pages/ProfileManagement'
+import ProjectCategoryPage from './pages/ProjectCategoryPage'
 
 import { AuthProvider } from './contexts/AuthContext'
 import ProtectedRoute from './components/auth/ProtectedRoute'
+
 import AboutManagement from './pages/AboutManagement'
 import SkillsManagement from './pages/SkillsManagement'
 import EducationManagement from './pages/EducationManagement'
@@ -15,6 +17,7 @@ import ProjectsManagement from './pages/ProjectsManagement'
 import AppearanceManagement from './pages/AppearanceManagement'
 import AccountSettings from './pages/AccountSettings'
 import SiteSettingsManagement from './pages/SiteSettingsManagement'
+import ProjectDetailsPage from './pages/ProjectDetailsPage'
 
 function App() {
   return (
@@ -23,6 +26,22 @@ function App() {
         <Routes>
           {/* Public website */}
           <Route path="/" element={<Home />} />
+
+          {/* Public project category pages */}
+          <Route
+            path="/photography"
+            element={<ProjectCategoryPage category="Photography" />}
+          />
+          
+          <Route
+            path="/projects/:projectId" 
+            element={<ProjectDetailsPage />}
+          />
+
+          <Route
+            path="/cinematography"
+            element={<ProjectCategoryPage category="Cinematography" />}
+          />
 
           {/* Admin login */}
           <Route path="/admin/login" element={<AdminLogin />} />
@@ -34,7 +53,7 @@ function App() {
             <Route path="/admin/about" element={<AboutManagement />} />
             <Route path="/admin/skills" element={<SkillsManagement />} />
             <Route path="/admin/education" element={<EducationManagement />} />
-            <Route path="/admin/experience" element={<ExperienceManagement />} />  
+            <Route path="/admin/experience" element={<ExperienceManagement />} />
             <Route path="/admin/projects" element={<ProjectsManagement />} />
             <Route path="/admin/appearance" element={<AppearanceManagement />} />
             <Route path="/admin/account" element={<AccountSettings />} />

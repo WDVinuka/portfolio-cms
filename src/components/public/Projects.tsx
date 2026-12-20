@@ -1,21 +1,32 @@
-import { useState } from 'react'
-import { ExternalLink } from 'lucide-react'
-import { FaGithub } from 'react-icons/fa'
+import { ArrowUpRight, Camera, Clapperboard } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import type { Project } from '../../types/portfolio'
 
-export default function Projects({ projects }: { projects: Project[] }) {
+interface Props {
+  projects: Project[]
+}
+
+export default function Projects({ projects }: Props) {
   const categories = [
-    'All',
-    ...new Set(projects.map(project => project.category)),
+    {
+      title: 'Photography',
+      description:
+        'A collection of photographs capturing moments, people, places, and stories through my lens.',
+      path: '/photography',
+      icon: Camera,
+      image: projects.find(project => project.category === 'Photography')?.image,
+      count: projects.filter(project => project.category === 'Photography').length,
+    },
+    {
+      title: 'Cinematography',
+      description:
+        'Explore visual stories, creative films, and cinematic projects brought to life through motion.',
+      path: '/cinematography',
+      icon: Clapperboard,
+      image: projects.find(project => project.category === 'Cinematography')?.image,
+      count: projects.filter(project => project.category === 'Cinematography').length,
+    },
   ]
-
-  const [activeCategory, setActiveCategory] = useState('All')
-
-  const filteredProjects = projects
-    .filter(project =>
-      activeCategory === 'All' || project.category === activeCategory
-    )
-    .sort((a, b) => Number(b.featured) - Number(a.featured))
 
   return (
     <section
@@ -44,172 +55,92 @@ export default function Projects({ projects }: { projects: Project[] }) {
           Portfolio
         </h2>
 
-        {/* Category Filters */}
-        <div className="mt-9 flex flex-wrap gap-3">
+        <p className="mt-5 max-w-2xl text-sm leading-7 opacity-60 sm:text-base">
+          Explore my creative work through photography and cinematography.
+          Each collection tells its own story.
+        </p>
+
+        {/* Category Tiles */}
+        <div className="mt-12 grid gap-7 md:grid-cols-2">
           {categories.map(category => {
-            const isActive = activeCategory === category
+            const Icon = category.icon
 
             return (
-              <button
-                key={category}
-                onClick={() => setActiveCategory(category)}
-                className="rounded-lg border px-5 py-2 text-sm transition hover:opacity-80"
-                style={{
-                  backgroundColor: isActive
-                    ? 'var(--portfolio-accent, #d5a85c)'
-                    : 'transparent',
-                  color: isActive
-                    ? 'var(--portfolio-primary, #101116)'
-                    : 'var(--portfolio-text, #e8eaf0)',
-                  borderColor: isActive
-                    ? 'var(--portfolio-accent, #d5a85c)'
-                    : 'rgba(255,255,255,0.12)',
-                }}
+              <Link
+                key={category.title}
+                to={category.path}
+                className="group relative block min-h-[360px] overflow-hidden rounded-2xl border border-white/10 transition duration-500 hover:-translate-y-2 hover:border-[var(--portfolio-accent,#d5a85c)] sm:min-h-[430px]"
               >
-                {category}
-              </button>
-            )
-          })}
-        </div>
-
-        {/* Project Cards */}
-        <div className="mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredProjects.map(project => (
-            <article
-              key={project.id}
-              className="group overflow-hidden rounded-xl border transition duration-300 hover:-translate-y-2"
-              style={{
-                backgroundColor: 'var(--portfolio-primary, #171820)',
-                borderColor: 'rgba(255,255,255,0.12)',
-              }}
-              onMouseEnter={event => {
-                event.currentTarget.style.borderColor =
-                  'var(--portfolio-accent, #d5a85c)'
-              }}
-              onMouseLeave={event => {
-                event.currentTarget.style.borderColor =
-                  'rgba(255,255,255,0.12)'
-              }}
-            >
-              {/* Project Image */}
-              <div className="overflow-hidden">
-                {project.image ? (
+                {/* Background Image */}
+                {category.image ? (
                   <img
-                    src={project.image}
-                    alt={project.title}
+                    src={category.image}
+                    alt={`${category.title} collection`}
                     loading="lazy"
-                    className="aspect-[16/10] w-full object-cover transition duration-500 group-hover:scale-105"
+                    className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-110"
                   />
                 ) : (
                   <div
-                    className="flex aspect-[16/10] items-center justify-center"
+                    className="absolute inset-0"
                     style={{
-                      backgroundColor: 'var(--portfolio-background, #101116)',
+                      backgroundColor: 'var(--portfolio-primary, #171820)',
                     }}
-                  >
-                    <span className="text-sm opacity-50">
-                      No project image
+                  />
+                )}
+
+                {/* Image Overlay */}
+                <div className="absolute inset-0 bg-gradient-to-t from-black via-black/55 to-black/10 transition duration-500 group-hover:from-black/95 group-hover:via-black/65" />
+
+                {/* Category Content */}
+                <div className="absolute inset-0 flex flex-col justify-between p-7 sm:p-9">
+                  <div className="flex items-center justify-between">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-full border border-white/30 bg-black/30 text-white backdrop-blur-sm transition duration-300 group-hover:border-[var(--portfolio-accent,#d5a85c)] group-hover:text-[var(--portfolio-accent,#d5a85c)]">
+                      <Icon size={22} />
+                    </div>
+
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full border border-white/30 text-white transition duration-300 group-hover:border-[var(--portfolio-accent,#d5a85c)] group-hover:bg-[var(--portfolio-accent,#d5a85c)] group-hover:text-black">
+                      <ArrowUpRight size={21} />
                     </span>
                   </div>
-                )}
-              </div>
 
-              <div className="p-6">
-                {/* Category and Featured Badge */}
-                <div className="flex flex-wrap items-center gap-3">
-                  <p
-                    className="text-xs uppercase tracking-widest"
-                    style={{
-                      color: 'var(--portfolio-accent, #d5a85c)',
-                    }}
-                  >
-                    {project.category}
-                  </p>
-
-                  {project.featured && (
-                    <span
-                      className="rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-wider"
-                      style={{
-                        color: 'var(--portfolio-accent, #d5a85c)',
-                        borderColor: 'var(--portfolio-accent, #d5a85c)',
-                        backgroundColor: 'rgba(213,168,92,0.10)',
-                      }}
-                    >
-                      Featured
-                    </span>
-                  )}
-                </div>
-
-                {/* Project Title */}
-                <h3 className="mt-3 text-xl font-semibold">
-                  {project.title}
-                </h3>
-
-                {/* Project Description */}
-                <p className="mt-3 text-sm leading-7 opacity-65">
-                  {project.description}
-                </p>
-
-                {/* Technologies */}
-                <div className="mt-4 flex flex-wrap gap-2">
-                  {project.technologies.map(technology => (
-                    <span
-                      key={technology}
-                      className="rounded-md px-3 py-1 text-xs"
-                      style={{
-                        backgroundColor: 'rgba(255,255,255,0.06)',
-                        color: 'var(--portfolio-text, #e8eaf0)',
-                        opacity: 0.75,
-                      }}
-                    >
-                      {technology}
-                    </span>
-                  ))}
-                </div>
-
-                {/* Project Links */}
-                <div className="mt-6 flex flex-wrap gap-5">
-                  {project.projectUrl !== '#' && (
-                    <a
-                      href={project.projectUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-2 text-sm transition-opacity hover:opacity-70"
+                  <div>
+                    <p
+                      className="mb-3 text-xs font-medium uppercase tracking-[0.25em]"
                       style={{
                         color: 'var(--portfolio-accent, #d5a85c)',
                       }}
                     >
-                      View project <ExternalLink size={15} />
-                    </a>
-                  )}
+                      Explore collection
+                    </p>
 
-                  {project.githubUrl !== '#' && (
-                    <a
-                      href={project.githubUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center gap-2 text-sm opacity-65 transition-opacity hover:opacity-100"
-                    >
-                      <FaGithub size={15} /> Source
-                    </a>
-                  )}
+                    <h3 className="text-3xl font-bold text-white sm:text-4xl">
+                      {category.title}
+                    </h3>
+
+                    <p className="mt-4 max-w-md text-sm leading-7 text-white/75">
+                      {category.description}
+                    </p>
+
+                    <div className="mt-6 flex items-center justify-between border-t border-white/20 pt-5">
+                      <span className="text-xs uppercase tracking-wider text-white/70">
+                        {category.count} {category.count === 1 ? 'Project' : 'Projects'}
+                      </span>
+
+                      <span
+                        className="text-sm font-medium transition duration-300 group-hover:translate-x-1"
+                        style={{
+                          color: 'var(--portfolio-accent, #d5a85c)',
+                        }}
+                      >
+                        View collection →
+                      </span>
+                    </div>
+                  </div>
                 </div>
-              </div>
-            </article>
-          ))}
+              </Link>
+            )
+          })}
         </div>
-
-        {/* Empty State */}
-        {filteredProjects.length === 0 && (
-          <div className="mt-12 py-12 text-center">
-            <p className="text-lg font-medium">
-              No projects found.
-            </p>
-            <p className="mt-2 text-sm opacity-60">
-              Projects in this category will appear here when available.
-            </p>
-          </div>
-        )}
       </div>
     </section>
   )

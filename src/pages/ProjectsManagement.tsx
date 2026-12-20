@@ -1,5 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react'
-import { Pencil, Plus, Trash2, X, Upload } from 'lucide-react'
+import { useEffect, useState, type FormEvent, type ChangeEvent } from 'react'
+import {
+  Pencil,
+  Plus,
+  Trash2,
+  X,
+  Upload,
+  Images,
+} from 'lucide-react'
 import AdminLayout from '../components/admin/AdminLayout'
 import { supabase } from '../lib/supabase'
 
@@ -9,6 +16,7 @@ interface ProjectRecord {
   category: string
   description: string
   image: string
+  gallery_images: string[]
   technologies: string[]
   project_url: string
   github_url: string
@@ -22,6 +30,7 @@ interface ProjectForm {
   category: string
   description: string
   image: string
+  gallery_images: string[]
   technologies: string
   project_url: string
   github_url: string
@@ -30,11 +39,14 @@ interface ProjectForm {
   is_visible: boolean
 }
 
+const PROJECT_CATEGORIES = ['Photography', 'Cinematography']
+
 const emptyForm: ProjectForm = {
   title: '',
-  category: '',
+  category: 'Photography',
   description: '',
   image: '',
+  gallery_images: [],
   technologies: '',
   project_url: '#',
   github_url: '#',
@@ -47,13 +59,16 @@ const fetchProjects = async (): Promise<ProjectRecord[]> => {
   const { data, error } = await supabase
     .from('projects')
     .select(
-      'id, title, category, description, image, technologies, project_url, github_url, featured, display_order, is_visible',
+      'id, title, category, description, image, gallery_images, technologies, project_url, github_url, featured, display_order, is_visible',
     )
     .order('display_order', { ascending: true })
 
   if (error) throw error
 
-  return data ?? []
+  return (data ?? []).map(project => ({
+    ...project,
+    gallery_images: project.gallery_images ?? [],
+  }))
 }
 
 export default function ProjectsManagement() {
@@ -63,6 +78,7 @@ export default function ProjectsManagement() {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [uploadingImage, setUploadingImage] = useState(false)
+  const [uploadingGallery, setUploadingGallery] = useState(false)
   const [message, setMessage] = useState('')
   const [errorMessage, setErrorMessage] = useState('')
 
@@ -106,6 +122,7 @@ export default function ProjectsManagement() {
       category: project.category,
       description: project.description,
       image: project.image,
+      gallery_images: project.gallery_images ?? [],
       technologies: project.technologies.join(', '),
       project_url: project.project_url,
       github_url: project.github_url,
@@ -118,8 +135,37 @@ export default function ProjectsManagement() {
     setErrorMessage('')
   }
 
+  const validateImage = (file: File) => {
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
+
+    if (!allowedTypes.includes(file.type)) {
+      throw new Error(`${file.name}: Please use JPEG, PNG, or WebP images.`)
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error(`${file.name}: Image size must be less than 5 MB.`)
+    }
+  }
+
+  const uploadImage = async (file: File, prefix: string) => {
+    const safeFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '-')
+    const filePath = `projects/${prefix}-${Date.now()}-${safeFileName}`
+
+    const { error } = await supabase.storage
+      .from('portfolio-images')
+      .upload(filePath, file)
+
+    if (error) throw error
+
+    const { data } = supabase.storage
+      .from('portfolio-images')
+      .getPublicUrl(filePath)
+
+    return data.publicUrl
+  }
+
   const handleImageUpload = async (
-    event: React.ChangeEvent<HTMLInputElement>,
+    event: ChangeEvent<HTMLInputElement>,
   ) => {
     const file = event.target.files?.[0]
 
@@ -128,42 +174,18 @@ export default function ProjectsManagement() {
     setMessage('')
     setErrorMessage('')
 
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp']
-
-    if (!allowedTypes.includes(file.type)) {
-      setErrorMessage('Please upload a JPEG, PNG, or WebP image.')
-      event.target.value = ''
-      return
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      setErrorMessage('Image size must be less than 5 MB.')
-      event.target.value = ''
-      return
-    }
-
-    setUploadingImage(true)
-
     try {
-      const safeFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '-')
-      const filePath = `projects/${Date.now()}-${safeFileName}`
+      validateImage(file)
+      setUploadingImage(true)
 
-      const { error } = await supabase.storage
-        .from('portfolio-images')
-        .upload(filePath, file)
-
-      if (error) throw error
-
-      const { data } = supabase.storage
-        .from('portfolio-images')
-        .getPublicUrl(filePath)
+      const imageUrl = await uploadImage(file, 'cover')
 
       setForm(current => ({
         ...current,
-        image: data.publicUrl,
+        image: imageUrl,
       }))
 
-      setMessage('Project image uploaded. Save the project to keep the URL.')
+      setMessage('Cover image uploaded. Save the project to keep the URL.')
     } catch (error) {
       setErrorMessage(
         error instanceof Error
@@ -174,6 +196,57 @@ export default function ProjectsManagement() {
       setUploadingImage(false)
       event.target.value = ''
     }
+  }
+
+  const handleGalleryUpload = async (
+    event: ChangeEvent<HTMLInputElement>,
+  ) => {
+    const files = Array.from(event.target.files ?? [])
+
+    if (files.length === 0) return
+
+    setMessage('')
+    setErrorMessage('')
+
+    try {
+      files.forEach(validateImage)
+      setUploadingGallery(true)
+
+      let uploadedCount = 0
+
+      for (const file of files) {
+        const imageUrl = await uploadImage(file, 'gallery')
+
+        setForm(current => ({
+          ...current,
+          gallery_images: [...current.gallery_images, imageUrl],
+        }))
+
+        uploadedCount += 1
+      }
+
+      setMessage(
+        `${uploadedCount} gallery image(s) uploaded. Save the project to keep them.`,
+      )
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Unable to upload gallery images.',
+      )
+    } finally {
+      setUploadingGallery(false)
+      event.target.value = ''
+    }
+  }
+
+  const removeGalleryImage = (index: number) => {
+    setForm(current => ({
+      ...current,
+      gallery_images: current.gallery_images.filter(
+        (_, imageIndex) => imageIndex !== index,
+      ),
+    }))
   }
 
   const handleSave = async (event: FormEvent<HTMLFormElement>) => {
@@ -189,6 +262,7 @@ export default function ProjectsManagement() {
         category: form.category.trim(),
         description: form.description.trim(),
         image: form.image.trim(),
+        gallery_images: form.gallery_images,
         technologies: form.technologies
           .split(',')
           .map(item => item.trim())
@@ -403,16 +477,30 @@ export default function ProjectsManagement() {
                 <label htmlFor="category" className="mb-2 block text-sm text-gray-300">
                   Category
                 </label>
-                <input
+                <select
                   id="category"
                   value={form.category}
                   onChange={event =>
                     setForm({ ...form, category: event.target.value })
                   }
-                  placeholder="e.g. Web Development"
                   required
                   className="w-full rounded-lg border border-white/10 bg-[#101116] p-3 text-white outline-none focus:border-[#d5a85c]"
-                />
+                >
+                  {!PROJECT_CATEGORIES.includes(form.category) && form.category && (
+                    <option value={form.category}>
+                      {form.category} (Existing category)
+                    </option>
+                  )}
+
+                  {PROJECT_CATEGORIES.map(category => (
+                    <option key={category} value={category}>
+                      {category}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-2 text-xs text-gray-500">
+                  Choose whether this project belongs to Photography or Cinematography.
+                </p>
               </div>
 
               <div>
@@ -504,10 +592,10 @@ export default function ProjectsManagement() {
               </p>
             </div>
 
-            {/* Image upload */}
+            {/* Cover image upload */}
             <div>
               <label htmlFor="project-image" className="mb-2 block text-sm text-gray-300">
-                Project Image
+                Project Cover Image
               </label>
 
               <div className="flex flex-wrap items-center gap-3">
@@ -516,7 +604,7 @@ export default function ProjectsManagement() {
                   className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 px-4 py-3 text-sm text-gray-300 transition hover:border-[#d5a85c] hover:text-[#d5a85c]"
                 >
                   <Upload size={17} />
-                  {uploadingImage ? 'Uploading...' : 'Upload Image'}
+                  {uploadingImage ? 'Uploading...' : 'Upload Cover Image'}
                 </label>
 
                 <input
@@ -546,10 +634,91 @@ export default function ProjectsManagement() {
               {form.image && (
                 <img
                   src={form.image}
-                  alt="Project preview"
+                  alt="Project cover preview"
                   className="mt-4 aspect-video w-full max-w-sm rounded-lg border border-white/10 object-cover"
                 />
               )}
+            </div>
+
+            {/* Gallery image upload */}
+            <div className="border-t border-white/10 pt-6">
+              <div className="mb-3">
+                <h3 className="flex items-center gap-2 text-lg font-semibold text-white">
+                  <Images size={20} className="text-[#d5a85c]" />
+                  Project Gallery
+                </h3>
+                <p className="mt-1 text-sm text-gray-400">
+                  Upload multiple images to display on the project's detail page.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <label
+                  htmlFor="gallery-images"
+                  className="flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 px-4 py-3 text-sm text-gray-300 transition hover:border-[#d5a85c] hover:text-[#d5a85c]"
+                >
+                  <Upload size={17} />
+                  {uploadingGallery ? 'Uploading Images...' : 'Upload Gallery Images'}
+                </label>
+
+                <input
+                  id="gallery-images"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  onChange={handleGalleryUpload}
+                  disabled={uploadingGallery}
+                  className="hidden"
+                />
+
+                <span className="text-xs text-gray-500">
+                  Select multiple images. Each image must be 5 MB or less.
+                </span>
+              </div>
+
+              {form.gallery_images.length > 0 ? (
+                <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+                  {form.gallery_images.map((image, index) => (
+                    <div
+                      key={`${image}-${index}`}
+                      className="group relative overflow-hidden rounded-xl border border-white/10"
+                    >
+                      <img
+                        src={image}
+                        alt={`Gallery image ${index + 1}`}
+                        className="aspect-square w-full object-cover"
+                      />
+
+                      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-black/70 px-3 py-2">
+                        <span className="text-xs text-white">
+                          Image {index + 1}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => removeGalleryImage(index)}
+                          aria-label={`Remove gallery image ${index + 1}`}
+                          className="rounded-md p-1 text-white transition hover:bg-red-500"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="mt-4 rounded-xl border border-dashed border-white/10 p-8 text-center">
+                  <Images size={30} className="mx-auto text-gray-500" />
+                  <p className="mt-2 text-sm text-gray-400">
+                    No gallery images added yet.
+                  </p>
+                </div>
+              )}
+
+              <p className="mt-3 text-xs text-gray-500">
+                {form.gallery_images.length} gallery image(s) selected.
+                Removing an image here removes it from the project record when you save.
+              </p>
             </div>
 
             <div className="flex flex-wrap gap-6">
@@ -580,7 +749,7 @@ export default function ProjectsManagement() {
 
             <button
               type="submit"
-              disabled={saving || uploadingImage}
+              disabled={saving || uploadingImage || uploadingGallery}
               className="flex items-center gap-2 rounded-lg bg-[#d5a85c] px-6 py-3 font-semibold text-[#101116] transition hover:bg-[#e5b96e] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {editingId ? <Pencil size={17} /> : <Plus size={18} />}
@@ -627,10 +796,16 @@ export default function ProjectsManagement() {
                       <p className="mt-1 text-sm text-gray-400">
                         {project.category}
                       </p>
+
                       <div className="mt-2 flex flex-wrap gap-2">
                         <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-gray-300">
                           Order: {project.display_order}
                         </span>
+
+                        <span className="rounded-full bg-white/10 px-3 py-1 text-xs text-gray-300">
+                          {project.gallery_images?.length ?? 0} Gallery Images
+                        </span>
+
                         <span className={`rounded-full px-3 py-1 text-xs ${
                           project.is_visible
                             ? 'bg-green-500/10 text-green-400'
@@ -638,6 +813,7 @@ export default function ProjectsManagement() {
                         }`}>
                           {project.is_visible ? 'Visible' : 'Hidden'}
                         </span>
+
                         {project.featured && (
                           <span className="rounded-full bg-[#d5a85c]/10 px-3 py-1 text-xs text-[#d5a85c]">
                             Featured
