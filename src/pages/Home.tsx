@@ -374,7 +374,6 @@ export default function Home() {
 
       <Footer
         profile={data.profile}
-        socialLinks={data.socialLinks}
       />
     </main>
   )

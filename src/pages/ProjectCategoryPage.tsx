@@ -5,7 +5,6 @@ import { Link } from 'react-router-dom'
 import type {
   Profile,
   Project,
-  SocialLink,
   LayoutSettings,
 } from '../types/portfolio'
 
@@ -22,7 +21,6 @@ const defaultLayout = initialPortfolio.layout
 export default function ProjectCategoryPage({ category }: Props) {
   const [profile, setProfile] = useState<Profile>(initialPortfolio.profile)
   const [projects, setProjects] = useState<Project[]>([])
-  const [socialLinks, setSocialLinks] = useState<SocialLink[]>([])
   const [layout, setLayout] = useState<LayoutSettings>(defaultLayout)
   const [loading, setLoading] = useState(true)
 
@@ -33,7 +31,6 @@ export default function ProjectCategoryPage({ category }: Props) {
       const [
         profileResult,
         projectsResult,
-        socialLinksResult,
         appearanceResult,
       ] = await Promise.all([
         supabase
@@ -49,12 +46,6 @@ export default function ProjectCategoryPage({ category }: Props) {
           )
           .eq('is_visible', true)
           .eq('category', category)
-          .order('display_order', { ascending: true }),
-
-        supabase
-          .from('social_links')
-          .select('id, platform, url')
-          .eq('is_visible', true)
           .order('display_order', { ascending: true }),
 
         supabase
@@ -74,12 +65,11 @@ export default function ProjectCategoryPage({ category }: Props) {
         console.error('Unable to load projects:', projectsResult.error.message)
       }
 
-      if (socialLinksResult.error) {
-        console.error('Unable to load social links:', socialLinksResult.error.message)
-      }
-
       if (appearanceResult.error) {
-        console.error('Unable to load appearance settings:', appearanceResult.error.message)
+        console.error(
+          'Unable to load appearance settings:',
+          appearanceResult.error.message,
+        )
       }
 
       if (!isMounted) return
@@ -117,16 +107,6 @@ export default function ProjectCategoryPage({ category }: Props) {
               featured: project.featured ?? false,
             })),
       )
-
-      if (!socialLinksResult.error) {
-        setSocialLinks(
-          (socialLinksResult.data ?? []).map(link => ({
-            id: link.id,
-            platform: link.platform,
-            url: link.url,
-          })),
-        )
-      }
 
       if (appearanceResult.data) {
         const appearance = appearanceResult.data
@@ -313,10 +293,8 @@ export default function ProjectCategoryPage({ category }: Props) {
         )}
       </section>
 
-      <Footer
-        profile={profile}
-        socialLinks={socialLinks}
-      />
+      {/* Footer */}
+      <Footer profile={profile} />
     </main>
   )
 }
